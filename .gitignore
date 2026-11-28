@@ -8,3 +8,7 @@ ott-player-lab/rxplayer/
 ott-player/data/
 ott-player/script/
 ott-player/style/
+
+# Deployed static apps (git add -f in source repo workflows).
+IndiaSoloTour/
+numerology/
