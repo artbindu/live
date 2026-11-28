@@ -1,6 +1,6 @@
 # live
 
-**Public** GitHub repo — site and deployment target for [artbindu-app](https://github.com/artbindu-app) demos. See [SECURITY.md](SECURITY.md) for what must not be committed.
+**Public** GitHub repo — static hosting for demos. Some apps are built from **private** repos ([IndiaSoloTour](https://github.com/artbindu/IndiaSoloTour), [numerology](https://github.com/artbindu/numerology)); only production **build artifacts** are pushed here, not source code or secrets.
 
 **GitHub Pages:** [https://artbindu-app.github.io/live/](https://artbindu-app.github.io/live/)
 
