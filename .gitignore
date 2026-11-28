@@ -3,3 +3,8 @@ ott-player-lab/bitmovin/
 ott-player-lab/dashjs/
 ott-player-lab/hls/
 ott-player-lab/rxplayer/
+
+# Deployed native player assets (ott_player CI).
+ott-player/data/
+ott-player/script/
+ott-player/style/
