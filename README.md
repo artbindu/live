@@ -6,9 +6,9 @@
 
 ## What lives here
 
-| Path | Source repo | Served by Pages? |
-|------|-------------|------------------|
-| `ott-player-lab/` (chooser, `dashjs/`, `bitmovin/`, `rxplayer/`, `hls/`) | [OTT Sample Player](https://github.com/artbindu/ott_player_integration) | Yes — [lab](https://artbindu.github.io/live/ott-player-lab/) |
-| `ott-player/` (native HTML media player) | [ott_player](https://github.com/artbindu/ott_player) | [Lite Media Player](https://artbindu.github.io/live/ott-player/) |
-| `IndiaSoloTour/` | [IndiaSoloTour](https://github.com/artbindu/IndiaSoloTour) | [Travel Guide](https://artbindu.github.io/live/IndiaSoloTour/) |
-| `numerology/` | [numerology](https://github.com/artbindu/numerology) | [Numerology](https://artbindu.github.io/live/numerology/) |
+| Path | Served by Pages? |
+|------|------------------|
+| `ott-player-lab/` (chooser, `dashjs/`, `bitmovin/`, `rxplayer/`, `hls/`)  | [OTT Sample Player](https://artbindu.github.io/live/ott-player-lab/) |
+| `ott-player/` (native HTML media player) | [Lite Media Player](https://artbindu.github.io/live/ott-player/) |
+| `IndiaSoloTour/` | [Travel Guide](https://artbindu.github.io/live/IndiaSoloTour/) |
+| `numerology/` | [Numerology](https://artbindu.github.io/live/numerology/) |
