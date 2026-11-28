@@ -1,0 +1,5 @@
+# Deployed player bundles are published by ott_player_integration CI (git add -f).
+ott-player-lab/bitmovin/
+ott-player-lab/dashjs/
+ott-player-lab/hls/
+ott-player-lab/rxplayer/

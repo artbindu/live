@@ -38,8 +38,8 @@ jobs:
               *) cp -R "$item" _site/ ;;
             esac
           done
-          if [ ! -f _site/index.html ]; then
-            echo "::warning::No index.html in artifact; root may 404 until ott_player_integration deploys."
+          if [ ! -f _site/ott-player-lab/index.html ]; then
+            echo "::warning::No ott-player-lab/index.html; run ott_player_integration deploy."
           fi
 
       - name: Setup Pages
