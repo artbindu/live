@@ -20,7 +20,7 @@ A curated collection of digital products and experiments.
 <td width="50%" valign="top">
 
 🎬 OTT Player Integration Lab
-<a href="https://artbindu.github.io/live/ott-player-lab/">
+<a href="https://artbindu.github.io/live/ott-player-lab/" target="_blank">
 <img src="https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=700&h=400&fit=crop&auto=format" width="100%" alt="OTT streaming experience"/>
 </a>
 
@@ -34,7 +34,7 @@ Includes: dashjs/ · bitmovin/ · rxplayer/ · hls/
 <td width="50%" valign="top">
 
 ▶️ Lite Media Player
-<a href="https://artbindu.github.io/live/ott-player/">
+<a href="https://artbindu.github.io/live/ott-player/" target="_blank">
 <img src="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700&h=400&fit=crop&auto=format" width="100%" alt="Cinematic media experience"/>
 </a>
 
@@ -48,7 +48,7 @@ A dedicated media player experience designed for convenient video playback.
 <td width="50%" valign="top">
 
 🇮🇳 IndiaSoloTour
-<a href="https://artbindu.github.io/live/IndiaSoloTour/">
+<a href="https://artbindu.github.io/live/IndiaSoloTour/" target="_blank">
 <img src="https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=700&h=400&fit=crop&auto=format" width="100%" alt="India travel and Taj Mahal"/>
 </a>
 
@@ -60,7 +60,7 @@ Discover India through a travel-focused digital experience.
 <td width="50%" valign="top">
 
 🔮 Numerology
-<a href="https://artbindu.github.io/live/numerology/">
+<a href="https://artbindu.github.io/live/numerology/" target="_blank">
 <img src="https://images.unsplash.com/photo-1534447677768-be436bb09401?w=700&h=400&fit=crop&auto=format" width="100%" alt="Mystical cosmic universe"/>
 </a>
 
