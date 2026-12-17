@@ -1,14 +1,16 @@
 # live
 
-**Public** GitHub repo — static hosting for demos. Some apps are built from **private** repos ([IndiaSoloTour](https://github.com/artbindu/IndiaSoloTour), [numerology](https://github.com/artbindu/numerology)); only production **build artifacts** are pushed here, not source code or secrets.
+**Public** GitHub repo — static hosting for demos. 
 
-**GitHub Pages:** [https://artbindu-app.github.io/live/](https://artbindu-app.github.io/live/)
+only production **build artifacts** are pushed here, not source code or secrets.
+
 
 ## What lives here
 
-| Path | Served by Pages? |
-|------|------------------|
-| `ott-player-lab/` (chooser, `dashjs/`, `bitmovin/`, `rxplayer/`, `hls/`)  | [OTT Sample Player](https://artbindu.github.io/live/ott-player-lab/) |
-| `ott-player/` (native HTML media player) | [Lite Media Player](https://artbindu.github.io/live/ott-player/) |
-| `IndiaSoloTour/` | [Travel Guide](https://artbindu.github.io/live/IndiaSoloTour/) |
-| `numerology/` | [Numerology](https://artbindu.github.io/live/numerology/) |
+| Path | Served by Pages | Description|
+|------|-----------------|------------|
+| [OTT Player Integration Lab](https://github.com/artbindu/OTT-Player-Integration) | [OTT Sample Player](https://artbindu.github.io/live/ott-player-lab/) |(`dashjs/`, `bitmovin/`, `rxplayer/`, `hls/`) |
+| [Media Player](https://github.com/artbindu/ott-player) | [Lite Media Player](https://artbindu.github.io/live/ott-player/)   | |
+| [IndiaSoloTour](https://github.com/artbindu/IndiaSoloTour) | [Travel Guide](https://artbindu.github.io/live/IndiaSoloTour/) | |
+| [numerology](https://github.com/artbindu/numerology) | [Numerology](https://artbindu.github.io/live/numerology/)  |            |
+ 
