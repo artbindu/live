@@ -2052,7 +2052,7 @@
     "package.json"(exports, module) {
       module.exports = {
         name: "numerology",
-        version: "4.1.1",
+        version: "4.1.2",
         author: "Biswasindhu Mandal",
         description: "Numerology web app for DOB, Mulank, and Bhagyank insights",
         scripts: {
