@@ -1634,7 +1634,7 @@
         return [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
       };
       var validFrequencyPatterns = /* @__PURE__ */ new Set(["4-2-2", "2-4-2", "2-2-4", "3-3-2", "3-2-3", "2-3-3", "2-2-2-2"]);
-      var analyzeDateFrequency = function(date) {
+      var calendarDateDigits = function(date) {
         const match = typeof date === "string" && /^(\d{2})-(\d{2})-(\d{4})$/.exec(date);
         if (!match) throw new RangeError("Enter a date in DD-MM-YYYY format.");
         const [, dd, mm, yyyy] = match;
@@ -1642,12 +1642,38 @@
         if (day < 1 || day > daysInMonth(Number(yyyy), Number(mm))) {
           throw new RangeError("Invalid calendar date.");
         }
-        const digits = `${dd}${mm}${yyyy}`;
+        return `${dd}${mm}${yyyy}`;
+      };
+      var analyzeDateFrequency = function(date) {
+        const digits = calendarDateDigits(date);
         const counts = /* @__PURE__ */ new Map();
         for (const digit of digits) counts.set(digit, (counts.get(digit) || 0) + 1);
         const frequencies = [...counts].map(([digit, count]) => ({ digit, count }));
         const pattern = frequencies.map(({ count }) => count).join("-");
         return { date, digits, frequencies, pattern, valid: validFrequencyPatterns.has(pattern) };
+      };
+      var mirrorBlockPatterns = ["XXXY-YZZZ", "XXXX-XYYY", "XXYY-YYZZ", "XYYY-YYYZ", "XXXX-YYYY", "XXYY-XXYY", "XYXY-YXYX"];
+      var analyzeMirrorBlocks = function(date) {
+        const digits = calendarDateDigits(date);
+        const blocks = [digits.slice(0, 4), digits.slice(4)];
+        for (const pattern of mirrorBlockPatterns) {
+          const symbols = pattern.replace("-", "");
+          const relationships = /* @__PURE__ */ new Map();
+          for (let i = 0; i < digits.length; i++) {
+            const symbol = symbols[i];
+            const digit = digits[i];
+            if (relationships.has(symbol)) {
+              if (relationships.get(symbol) !== digit) break;
+            } else {
+              if ([...relationships.values()].includes(digit)) break;
+              relationships.set(symbol, digit);
+            }
+            if (i === digits.length - 1) {
+              return { date, digits, blocks, pattern, relationships: [...relationships].map(([symbol2, value]) => ({ symbol: symbol2, digit: value })) };
+            }
+          }
+        }
+        return { date, digits, blocks, pattern: null, relationships: [] };
       };
       var isSameReducedRoot = function(day, month, year) {
         if (!Number.isInteger(day) || day < 1 || day > daysInMonth(year, month)) {
@@ -1676,6 +1702,7 @@
         const date = `${dd}-${mm}-${yyyy}`;
         const special = getSpecialDatePatterns2(date);
         const frequencyAnalysis = analyzeDateFrequency(date);
+        const mirrorAnalysis = analyzeMirrorBlocks(date);
         const reduced = [day, month, year].map(reduceToSingleDigit);
         const sorted = [...reduced].sort((a, b) => a - b).join(",");
         const patterns = [];
@@ -1686,7 +1713,8 @@
               const superscripts = ["\u2070", "\xB9", "\xB2", "\xB3"];
               patterns.push({
                 kind: "power",
-                label: `Cyclic Order: ${base}`,
+                label: `Cyclic Order of ${base}`,
+                powers: powers.map((_, i) => `${base}${superscripts[start + i]}`),
                 detail: `${date} \u2192 ${reduced.join(", ")}; ${powers.map((value, i) => `${base}${superscripts[start + i]} = ${value}`).join(", ")}`
               });
             }
@@ -1695,21 +1723,22 @@
         if (isSameReducedRoot(day, month, year)) {
           patterns.push({
             kind: "root",
-            label: "Same Reduced Root",
+            label: "Equal Roots",
             root: reduced[0],
             detail: `DD: ${reductionSteps(dd)}, MM: ${reductionSteps(mm)}, YYYY: ${reductionSteps(yyyy)} => ${reduced.join("-")}`
           });
         }
         if (special.palindrome) {
-          patterns.push({ kind: "palindrome", label: "Palindrome", detail: `${isPalindrome(special.digits) ? special.digits : special.reverseOrder} reads the same backwards` });
+          const digits = isPalindrome(special.digits) ? special.digits : special.reverseOrder;
+          patterns.push({ kind: "palindrome", label: "Palindrome", digits, detail: `${digits} reads the same backwards` });
         }
-        if (special.mirror) {
-          patterns.push({ kind: "mirror", label: "Mirror blocks", detail: `Repeating blocks in ${isSpecial(special.digits) ? special.digits : special.reverseOrder}` });
+        if (mirrorAnalysis.pattern) {
+          patterns.push({ kind: "mirror", label: "Mirror blocks", digits: mirrorAnalysis.digits, detail: mirrorAnalysis.pattern });
         }
         if (frequencyAnalysis.valid) {
           patterns.push({ kind: "frequency", label: "Same-frequency digits", detail: `Ordered frequency pattern: ${frequencyAnalysis.pattern}` });
         }
-        return { date, reduced, patterns, frequencyAnalysis };
+        return { date, reduced, patterns, frequencyAnalysis, mirrorAnalysis };
       };
       var dateModularSequences = function(values) {
         const pairs = [];
@@ -1757,12 +1786,12 @@
         return matches;
       };
       var analyzeCalendarDate2 = function(day, month, year) {
-        const { date, reduced, patterns, frequencyAnalysis } = matchDatePatterns(day, month, year);
+        const { date, reduced, patterns, frequencyAnalysis, mirrorAnalysis } = matchDatePatterns(day, month, year);
         const sum = day + month + year;
         const sumPowers = matchSumPowers(sum);
         const kinds = new Set(patterns.map((pattern) => pattern.kind === "power" ? "power" : "pattern"));
         const category = patterns.length && sumPowers.length ? "both" : kinds.size > 1 ? "multiple" : patterns.length ? [...kinds][0] : sumPowers.length ? "sum" : null;
-        return { date, day, month, year, reduced, modularSequences: dateModularSequences(reduced), patterns, frequencyAnalysis, sum, sumPowers, category };
+        return { date, day, month, year, reduced, modularSequences: dateModularSequences(reduced), patterns, frequencyAnalysis, mirrorAnalysis, sum, sumPowers, category };
       };
       function specialDate(startDate = new Date(1980, 0, 1), endDate = new Date(2030, 11, 31)) {
         const storeData = {
@@ -1806,6 +1835,7 @@
         isLeapYear,
         daysInMonth,
         analyzeDateFrequency,
+        analyzeMirrorBlocks,
         isSameReducedRoot,
         matchDatePatterns,
         matchSumPowers,
@@ -1869,7 +1899,7 @@
         ["palindrome", "Date: palindrome"],
         ["mirror", "Date: mirror blocks"],
         ["frequency", "Date: same-frequency digits"],
-        ["root", "Date: Same Reduced Root"],
+        ["root", "Date: Equal Roots"],
         ["sum", "Sum: integer power x\u207F"]
       ];
       var calendarBackground = function(analysis) {
@@ -1885,10 +1915,20 @@
       var tooltipText = function(analysis) {
         const lines = [analysis.date];
         for (const pattern of analysis.patterns) {
-          if (pattern.kind !== "frequency") lines.push(`${pattern.label}: ${pattern.detail}`);
+          if (pattern.kind === "power") {
+            lines.push(`${pattern.label}: \u2192 ${pattern.powers.join(", ")}`);
+          } else if (pattern.kind === "root") {
+            lines.push(`Equal Roots: ${analysis.reduced.join("-")}`);
+          } else if (pattern.kind === "palindrome") {
+            lines.push(`${pattern.label}: ${pattern.digits.slice(0, 4)}\u2502${pattern.digits.slice(4)}`);
+          }
+        }
+        const mirror = analysis.mirrorAnalysis;
+        if (mirror.pattern) {
+          lines.push(`Mirror blocks: ${mirror.digits} (${mirror.pattern})`);
         }
         if (analysis.sumPowers.length) {
-          lines.push(`${analysis.day} + ${analysis.month} + ${analysis.year} = ${analysis.sum} = ${analysis.sumPowers.map((power) => power.label).join(" = ")}`);
+          lines.push(`Integer Power: ${analysis.sumPowers.map((power) => power.label).join(" = ")}`);
         }
         const frequency = analysis.frequencyAnalysis;
         if (frequency.valid) lines.push(`Same-frequency digits: ${frequency.pattern}`);
@@ -2173,7 +2213,7 @@
     "package.json"(exports, module) {
       module.exports = {
         name: "numerology",
-        version: "4.1.4",
+        version: "4.1.5",
         author: "Biswasindhu Mandal",
         description: "Numerology web app for DOB, Mulank, and Bhagyank insights",
         scripts: {
