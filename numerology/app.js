@@ -1807,7 +1807,7 @@
         }
         return lines.join("\n");
       };
-      var renderCalendarMonths2 = function(year) {
+      var renderCalendarMonths2 = function(year, today = /* @__PURE__ */ new Date()) {
         return MONTHS.map((name, index) => {
           const month = index + 1;
           const first = /* @__PURE__ */ new Date(0);
@@ -1817,12 +1817,16 @@
           const cells = Array(offset).fill("<td></td>");
           for (let day = 1; day <= count; day++) {
             const analysis = analyzeCalendarDate(day, month, year);
+            const isToday = year === today.getFullYear() && month === today.getMonth() + 1 && day === today.getDate();
+            const todayClass = isToday ? " calendar-today" : "";
+            const todayAttribute = isToday ? ' aria-current="date"' : "";
             if (!analysis.category) {
-              cells.push(`<td><span class="calendar-day">${day}</span></td>`);
+              const todayLabel = isToday ? '<span class="calendar-sr-only">Today, </span>' : "";
+              cells.push(`<td><span class="calendar-day${todayClass}"${todayAttribute}>${todayLabel}${day}</span></td>`);
               continue;
             }
             const info = escapeHtml(tooltipText(analysis));
-            cells.push(`<td><button type="button" class="calendar-day calendar-match calendar-${analysis.category}" style="--calendar-background:${calendarBackground(analysis)}" data-calendar-info="${info}" aria-label="${escapeHtml(analysis.date)}: view matching patterns" aria-expanded="false">${day}</button></td>`);
+            cells.push(`<td><button type="button" class="calendar-day calendar-match calendar-${analysis.category}${todayClass}" style="--calendar-background:${calendarBackground(analysis)}" data-calendar-info="${info}" aria-label="${escapeHtml(analysis.date)}: ${isToday ? "today; " : ""}view matching patterns" aria-expanded="false"${todayAttribute}>${day}</button></td>`);
           }
           while (cells.length % 7) cells.push("<td></td>");
           const rows = [];
@@ -1830,7 +1834,7 @@
           return `<section class="calendar-month"><table><caption>${name} ${year}</caption><thead><tr>${WEEKDAYS.map((day) => `<th scope="col">${day}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></section>`;
         }).join("");
       };
-      var renderYearCalendar2 = function(year) {
+      var renderYearCalendar2 = function(year, today = /* @__PURE__ */ new Date()) {
         daysInMonth(year, 1);
         const legend = LEGEND.map(([key, label]) => `<li><span class="calendar-legend-swatch calendar-${key}" style="--calendar-color:${calendarColors[key]}"></span>${label}</li>`).join("");
         return `<section class="year-calendar">
@@ -1845,8 +1849,8 @@
     </header>
     <p id="calendar-error" class="calendar-error" role="alert"></p>
     <ul class="calendar-legend" aria-label="Calendar legend">${legend}</ul>
-    <p class="calendar-hint">Date groups use digit-reduced day, month and year: 1, x and reduced x\xB2, for x = 2\u20139. Sum powers use integer bases and exponents \u2265 2. Multiple colors indicate multiple matches. Select a highlighted date for details.</p>
-    <div id="calendar-months" class="calendar-months">${renderCalendarMonths2(year)}</div>
+    <p class="calendar-hint">Date groups use digit-reduced day, month and year: 1, x and reduced x\xB2, for x = 2\u20139. Sum powers use integer bases and exponents \u2265 2. Multiple colors indicate multiple matches. A gold ring marks today. Select a highlighted date for details.</p>
+    <div id="calendar-months" class="calendar-months">${renderCalendarMonths2(year, today)}</div>
   </section>`;
       };
       module.exports = { renderYearCalendar: renderYearCalendar2, renderCalendarMonths: renderCalendarMonths2 };
@@ -2048,7 +2052,7 @@
     "package.json"(exports, module) {
       module.exports = {
         name: "numerology",
-        version: "4.1.0",
+        version: "4.1.1",
         author: "Biswasindhu Mandal",
         description: "Numerology web app for DOB, Mulank, and Bhagyank insights",
         scripts: {

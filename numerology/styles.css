@@ -890,6 +890,34 @@ input::placeholder {
   cursor: pointer;
 }
 
+.calendar-today {
+  position: relative;
+}
+
+.calendar-today::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(28px, 100%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #141422, inset 0 0 0 1px #141422;
+  pointer-events: none;
+}
+
+.calendar-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 .calendar-tooltip {
   position: fixed;
   z-index: 100;
