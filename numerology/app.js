@@ -38,6 +38,13 @@
         "off white": "#f8fafc",
         "dark gray": "#4b5563"
       };
+      var calendarColors = {
+        power: "#a78bfa",
+        palindrome: "#22d3ee",
+        mirror: "#fbbf24",
+        frequency: "#34d399",
+        sum: "#fb7185"
+      };
       var colorDisplayOrder = [
         "red",
         "gold",
@@ -79,6 +86,7 @@
       module.exports = {
         colorMeaningMap,
         colorCssMap,
+        calendarColors,
         colorDisplayOrder,
         getColorMeaning,
         getColorCss: getColorCss2,
@@ -1568,7 +1576,8 @@
   // src/tools/special-date.js
   var require_special_date = __commonJS({
     "src/tools/special-date.js"(exports, module) {
-      var isPalindrome2 = (str) => {
+      var { reduceToSingleDigit } = require_numerology();
+      var isPalindrome = (str) => {
         const cleanedStr = str.replace(/[^0-9]/g, "");
         return cleanedStr === cleanedStr.split("").reverse().join("");
       };
@@ -1586,7 +1595,7 @@
         const isSame = (s) => s.split("").every((c) => c === s[0]);
         return isSame(part1) && isSame(part2) && isSame(part3);
       };
-      var isSpecial2 = (str) => {
+      var isSpecial = (str) => {
         if (!/^\d{8}$/.test(str)) return false;
         if (isFormat_XXX_YY_ZZZ(str)) {
           return true;
@@ -1596,7 +1605,7 @@
         }
         return false;
       };
-      function isSameFrequency2(str) {
+      function isSameFrequency(str) {
         if (!/^\d{8}$/.test(str)) return false;
         const freq = {};
         for (const ch of str) {
@@ -1604,6 +1613,77 @@
         }
         return Object.values(freq).every((count) => count >= 2 && count <= 8);
       }
+      var getSpecialDatePatterns2 = function(dob) {
+        const [day, month, year] = dob.split("-");
+        const digits = `${day}${month}${year}`;
+        const reverseOrder = `${year}${month}${day}`;
+        return {
+          digits,
+          reverseOrder,
+          palindrome: isPalindrome(digits) || isPalindrome(reverseOrder),
+          mirror: isSpecial(digits) || isSpecial(reverseOrder),
+          sameFrequency: isSameFrequency(digits)
+        };
+      };
+      var isLeapYear = (year) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+      var daysInMonth = function(year, month) {
+        if (!Number.isInteger(year) || year < 1 || year > 9999 || !Number.isInteger(month) || month < 1 || month > 12) {
+          throw new RangeError("Year must be 1\u20139999 and month must be 1\u201312.");
+        }
+        return [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+      };
+      var matchDatePatterns = function(day, month, year) {
+        if (!Number.isInteger(day) || day < 1 || day > daysInMonth(year, month)) {
+          throw new RangeError("Invalid calendar date.");
+        }
+        const dd = String(day).padStart(2, "0");
+        const mm = String(month).padStart(2, "0");
+        const yyyy = String(year).padStart(4, "0");
+        const date = `${dd}-${mm}-${yyyy}`;
+        const special = getSpecialDatePatterns2(date);
+        const reduced = [day, month, year].map(reduceToSingleDigit);
+        const sorted = [...reduced].sort((a, b) => a - b).join(",");
+        const patterns = [];
+        for (let base = 2; base <= 9; base++) {
+          const square = reduceToSingleDigit(base * base);
+          if ([1, base, square].sort((a, b) => a - b).join(",") === sorted) {
+            patterns.push({
+              kind: "power",
+              label: `Cyclic Order: ${base}`,
+              detail: `${date} \u2192 ${reduced.join(", ")}; ${base}\u2070 = 1, ${base}\xB9 = ${base}, ${base}\xB2 = ${base * base} \u2192 ${square}`
+            });
+          }
+        }
+        if (special.palindrome) {
+          patterns.push({ kind: "palindrome", label: "Palindrome", detail: `${isPalindrome(special.digits) ? special.digits : special.reverseOrder} reads the same backwards` });
+        }
+        if (special.mirror) {
+          patterns.push({ kind: "mirror", label: "Mirror blocks", detail: `Repeating blocks in ${isSpecial(special.digits) ? special.digits : special.reverseOrder}` });
+        }
+        if (special.sameFrequency) {
+          patterns.push({ kind: "frequency", label: "Same-frequency digits", detail: `Each digit in ${special.digits} occurs at least twice` });
+        }
+        return { date, patterns };
+      };
+      var matchSumPowers = function(sum) {
+        if (!Number.isSafeInteger(sum) || sum < 0) throw new RangeError("Sum must be a non-negative integer.");
+        const matches = [];
+        for (let base = 2; base * base <= sum; base++) {
+          let value = base * base;
+          for (let exponent = 2; value <= sum; exponent++, value *= base) {
+            if (value === sum) matches.push({ base, exponent, label: `${base}^${exponent}` });
+          }
+        }
+        return matches;
+      };
+      var analyzeCalendarDate = function(day, month, year) {
+        const { date, patterns } = matchDatePatterns(day, month, year);
+        const sum = day + month + year;
+        const sumPowers = matchSumPowers(sum);
+        const kinds = new Set(patterns.map((pattern) => pattern.kind === "power" ? "power" : "pattern"));
+        const category = patterns.length && sumPowers.length ? "both" : kinds.size > 1 ? "multiple" : patterns.length ? [...kinds][0] : sumPowers.length ? "sum" : null;
+        return { date, day, month, year, patterns, sum, sumPowers, category };
+      };
       function specialDate(startDate = new Date(1980, 0, 1), endDate = new Date(2030, 11, 31)) {
         const storeData = {
           palindrome: [],
@@ -1617,19 +1697,19 @@
           const dateNumeric1 = `${day}${month}${year}`;
           const dateNumeric2 = `${year}${month}${day}`;
           switch (true) {
-            case isPalindrome2(dateNumeric1):
+            case isPalindrome(dateNumeric1):
               storeData.palindrome.push(`${day}-${month}-${year}`);
               break;
-            case isPalindrome2(dateNumeric2):
+            case isPalindrome(dateNumeric2):
               storeData.palindrome.push(`${year}-${month}-${day}`);
               break;
-            case isSpecial2(dateNumeric1):
+            case isSpecial(dateNumeric1):
               storeData.mirror.push(`${day}-${month}-${year}`);
               break;
-            case isSpecial2(dateNumeric2):
+            case isSpecial(dateNumeric2):
               storeData.mirror.push(`${year}-${month}-${day}`);
               break;
-            case isSameFrequency2(dateNumeric1):
+            case isSameFrequency(dateNumeric1):
               storeData.sameFrequency.push(`${day}-${month}-${year}`);
               break;
             default:
@@ -1639,9 +1719,15 @@
         return storeData;
       }
       module.exports = {
-        isPalindrome: isPalindrome2,
-        isSpecial: isSpecial2,
-        isSameFrequency: isSameFrequency2,
+        isPalindrome,
+        isSpecial,
+        isSameFrequency,
+        getSpecialDatePatterns: getSpecialDatePatterns2,
+        isLeapYear,
+        daysInMonth,
+        matchDatePatterns,
+        matchSumPowers,
+        analyzeCalendarDate,
         specialDate
       };
       if (__require.main === module) {
@@ -1650,6 +1736,120 @@
         console.log("Palindrome Dates:", result2.palindrome);
         console.log("Same Frequency Dates:", result2.sameFrequency);
       }
+    }
+  });
+
+  // src/utils/text.js
+  var require_text = __commonJS({
+    "src/utils/text.js"(exports, module) {
+      var toTitleCase2 = function(value) {
+        return value.replace(/\b\w/g, (ch) => ch.toUpperCase());
+      };
+      var escapeHtml = function(value) {
+        return String(value).replace(/[&<>"']/g, (character) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        })[character]);
+      };
+      module.exports = {
+        toTitleCase: toTitleCase2,
+        escapeHtml
+      };
+    }
+  });
+
+  // src/utils/calendar-render.js
+  var require_calendar_render = __commonJS({
+    "src/utils/calendar-render.js"(exports, module) {
+      var { analyzeCalendarDate, daysInMonth } = require_special_date();
+      var { calendarColors } = require_colors();
+      var { escapeHtml } = require_text();
+      var MONTHS = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December"
+      ];
+      var WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      var LEGEND = [
+        ["power", "Date: 1, x, x\xB2 Cyclic Order"],
+        ["palindrome", "Date: palindrome"],
+        ["mirror", "Date: mirror blocks"],
+        ["frequency", "Date: same-frequency digits"],
+        ["sum", "Sum: integer power x\u207F"]
+      ];
+      var calendarBackground = function(analysis) {
+        const keys = [...new Set(analysis.patterns.map((pattern) => pattern.kind))];
+        if (analysis.sumPowers.length) keys.push("sum");
+        const colors = keys.map((key) => calendarColors[key]);
+        if (colors.length === 1) return colors[0];
+        const stops = colors.map(
+          (color, index) => `${color} ${index * 100 / colors.length}% ${(index + 1) * 100 / colors.length}%`
+        );
+        return `linear-gradient(135deg, ${stops.join(", ")})`;
+      };
+      var tooltipText = function(analysis) {
+        const lines = [analysis.date];
+        for (const pattern of analysis.patterns) lines.push(`${pattern.label}: ${pattern.detail}`);
+        if (analysis.sumPowers.length) {
+          lines.push(`${analysis.day} + ${analysis.month} + ${analysis.year} = ${analysis.sum} = ${analysis.sumPowers.map((power) => power.label).join(" = ")}`);
+        }
+        return lines.join("\n");
+      };
+      var renderCalendarMonths2 = function(year) {
+        return MONTHS.map((name, index) => {
+          const month = index + 1;
+          const first = /* @__PURE__ */ new Date(0);
+          first.setUTCFullYear(year, index, 1);
+          const offset = (first.getUTCDay() + 6) % 7;
+          const count = daysInMonth(year, month);
+          const cells = Array(offset).fill("<td></td>");
+          for (let day = 1; day <= count; day++) {
+            const analysis = analyzeCalendarDate(day, month, year);
+            if (!analysis.category) {
+              cells.push(`<td><span class="calendar-day">${day}</span></td>`);
+              continue;
+            }
+            const info = escapeHtml(tooltipText(analysis));
+            cells.push(`<td><button type="button" class="calendar-day calendar-match calendar-${analysis.category}" style="--calendar-background:${calendarBackground(analysis)}" data-calendar-info="${info}" aria-label="${escapeHtml(analysis.date)}: view matching patterns" aria-expanded="false">${day}</button></td>`);
+          }
+          while (cells.length % 7) cells.push("<td></td>");
+          const rows = [];
+          for (let start = 0; start < cells.length; start += 7) rows.push(`<tr>${cells.slice(start, start + 7).join("")}</tr>`);
+          return `<section class="calendar-month"><table><caption>${name} ${year}</caption><thead><tr>${WEEKDAYS.map((day) => `<th scope="col">${day}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></section>`;
+        }).join("");
+      };
+      var renderYearCalendar2 = function(year) {
+        daysInMonth(year, 1);
+        const legend = LEGEND.map(([key, label]) => `<li><span class="calendar-legend-swatch calendar-${key}" style="--calendar-color:${calendarColors[key]}"></span>${label}</li>`).join("");
+        return `<section class="year-calendar">
+    <header class="calendar-header">
+      <div><h2>Year Calendar</h2><p>Explore traditional number patterns in every month.</p></div>
+      <div class="calendar-controls">
+        <button type="button" data-calendar-step="-1" aria-label="Previous year">\u2039</button>
+        <label for="calendar-year">Year</label>
+        <input id="calendar-year" type="number" min="1" max="9999" step="1" value="${year}" inputmode="numeric">
+        <button type="button" data-calendar-step="1" aria-label="Next year">\u203A</button>
+      </div>
+    </header>
+    <p id="calendar-error" class="calendar-error" role="alert"></p>
+    <ul class="calendar-legend" aria-label="Calendar legend">${legend}</ul>
+    <p class="calendar-hint">Date groups use digit-reduced day, month and year: 1, x and reduced x\xB2, for x = 2\u20139. Sum powers use integer bases and exponents \u2265 2. Multiple colors indicate multiple matches. Select a highlighted date for details.</p>
+    <div id="calendar-months" class="calendar-months">${renderCalendarMonths2(year)}</div>
+  </section>`;
+      };
+      module.exports = { renderYearCalendar: renderYearCalendar2, renderCalendarMonths: renderCalendarMonths2 };
     }
   });
 
@@ -1758,7 +1958,8 @@
         NAME: "name",
         LOSHU: "loshu",
         MULANK: "mulank",
-        BHAGYANK: "bhagyank"
+        BHAGYANK: "bhagyank",
+        CALENDAR: "calendar"
       };
       var STORAGE_KEYS = {
         [MODES.DOB]: "numerology_input_dob",
@@ -1793,6 +1994,9 @@
           label: "Bhagyank Number (1-9)",
           placeholder: "9",
           storageKey: STORAGE_KEYS[MODES.BHAGYANK]
+        },
+        [MODES.CALENDAR]: {
+          label: "Year Calendar"
         }
       };
       module.exports = {
@@ -1839,36 +2043,25 @@
     }
   });
 
-  // src/utils/text.js
-  var require_text = __commonJS({
-    "src/utils/text.js"(exports, module) {
-      var toTitleCase2 = function(value) {
-        return value.replace(/\b\w/g, (ch) => ch.toUpperCase());
-      };
-      module.exports = {
-        toTitleCase: toTitleCase2
-      };
-    }
-  });
-
   // package.json
   var require_package = __commonJS({
     "package.json"(exports, module) {
       module.exports = {
         name: "numerology",
-        version: "4.0.0",
+        version: "4.1.0",
         author: "Biswasindhu Mandal",
         description: "Numerology web app for DOB, Mulank, and Bhagyank insights",
         scripts: {
           version: "node scripts/sync-version.js",
           prebuild: "node scripts/sync-version.js",
           build: "esbuild src/web/app.js --bundle --platform=browser --format=iife --outfile=public/app.js --sourcemap",
+          "build:watch": "npm run dev -- --watch=forever --serve=127.0.0.1:4173 --servedir=public",
           predev: "node scripts/sync-version.js",
           dev: "esbuild src/web/app.js --bundle --platform=browser --format=iife --outfile=public/app.js --sourcemap --watch",
           prestart: "node scripts/sync-version.js",
           preview: "serve public --listen 4173",
           start: "npm run build && npm run preview",
-          check: "node --check src/web/app.js && node --check src/core/numerology.js && node --check src/core/validation.js && node --check src/core/colors.js && node --check src/core/loshu.js && node --check src/tools/special-date.js && node --check src/utils/loshu-render.js && node --check src/utils/loshu-meaning-render.js && node --check src/config/loshu_config/index.js && node --check src/config/loshu_config/number-meanings.js && node --check src/config/loshu_config/missing-number-meanings.js && node --check src/config/loshu_config/repeated-number-meanings.js && node --check src/config/loshu_config/driver-number-meanings.js && node --check src/config/loshu_config/destiny-number-meanings.js",
+          check: "node --check src/web/app.js && node --check src/core/numerology.js && node --check src/core/validation.js && node --check src/core/colors.js && node --check src/core/loshu.js && node --check src/tools/special-date.js && node --check src/tools/calendar.js && node --check src/utils/calendar-render.js && node --check src/utils/loshu-render.js && node --check src/utils/loshu-meaning-render.js && node --check src/config/loshu_config/index.js && node --check src/config/loshu_config/number-meanings.js && node --check src/config/loshu_config/missing-number-meanings.js && node --check src/config/loshu_config/repeated-number-meanings.js && node --check src/config/loshu_config/driver-number-meanings.js && node --check src/config/loshu_config/destiny-number-meanings.js",
           test: "node --test",
           ci: "npm run check && npm test && npm run build"
         },
@@ -1891,7 +2084,8 @@
   var { getLoShuAnalysis } = require_loshu();
   var { renderLoShuGrid } = require_loshu_render();
   var { renderNumberMeaningDetails } = require_loshu_meaning_render();
-  var { isPalindrome, isSpecial, isSameFrequency } = require_special_date();
+  var { renderYearCalendar, renderCalendarMonths } = require_calendar_render();
+  var { getSpecialDatePatterns } = require_special_date();
   var { card, renderNumberDetails } = require_render();
   var { getElement, getAllElements } = require_dom();
   var {
@@ -1921,9 +2115,61 @@
   var appVersionValue = getElement("#app-version");
   var currentModeValue = getElement("#current-mode-value");
   var error = getElement("#error");
+  var calendarTooltip = getElement("#calendar-tooltip");
   var activeMode = "dob";
   var hasRenderedColorGuide = false;
   var activeLoShuMeaningContext = null;
+  var calendarYear = (/* @__PURE__ */ new Date()).getFullYear();
+  var tooltipButton = null;
+  var pinnedTooltip = false;
+  var hideCalendarTooltip = function() {
+    if (tooltipButton) {
+      tooltipButton.removeAttribute("aria-describedby");
+      tooltipButton.setAttribute("aria-expanded", "false");
+    }
+    tooltipButton = null;
+    pinnedTooltip = false;
+    calendarTooltip.hidden = true;
+  };
+  var positionCalendarTooltip = function() {
+    if (!tooltipButton || calendarTooltip.hidden) return;
+    const rect = tooltipButton.getBoundingClientRect();
+    const width = calendarTooltip.offsetWidth;
+    const height = calendarTooltip.offsetHeight;
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 8));
+    const above = rect.top - height - 8;
+    const top = above >= 8 ? above : Math.min(rect.bottom + 8, window.innerHeight - height - 8);
+    calendarTooltip.style.left = `${left}px`;
+    calendarTooltip.style.top = `${Math.max(8, top)}px`;
+  };
+  var showCalendarTooltip = function(button) {
+    if (tooltipButton && tooltipButton !== button) {
+      tooltipButton.removeAttribute("aria-describedby");
+      tooltipButton.setAttribute("aria-expanded", "false");
+    }
+    tooltipButton = button;
+    calendarTooltip.textContent = button.dataset.calendarInfo;
+    calendarTooltip.hidden = false;
+    button.setAttribute("aria-describedby", "calendar-tooltip");
+    button.setAttribute("aria-expanded", "true");
+    positionCalendarTooltip();
+  };
+  var updateCalendarYear = function(value) {
+    const yearInput = result.querySelector("#calendar-year");
+    const message = result.querySelector("#calendar-error");
+    const valid = /^\d{1,4}$/.test(value) && Number(value) >= 1 && Number(value) <= 9999;
+    yearInput.setAttribute("aria-invalid", String(!valid));
+    message.textContent = valid ? "" : "Enter a year from 1 to 9999.";
+    if (!valid) return;
+    const nextYear = Number(value);
+    if (nextYear !== calendarYear) {
+      hideCalendarTooltip();
+      calendarYear = nextYear;
+      result.querySelector("#calendar-months").innerHTML = renderCalendarMonths(calendarYear);
+    }
+    result.querySelector('[data-calendar-step="-1"]').disabled = calendarYear === 1;
+    result.querySelector('[data-calendar-step="1"]').disabled = calendarYear === 9999;
+  };
   var sidebarState = loadSidebarState();
   var setSidebarState = function(isOpen) {
     if (!workspace || !sidebarToggle) {
@@ -2011,17 +2257,15 @@
     form.hidden = true;
   };
   var getSpecialDateSummary = function(dob) {
-    const [day, month, year] = dob.split("-");
-    const ddmmyyyy = `${day}${month}${year}`;
-    const yyyymmdd = `${year}${month}${day}`;
+    const patterns = getSpecialDatePatterns(dob);
     const tags = [];
-    if (isPalindrome(ddmmyyyy) || isPalindrome(yyyymmdd)) {
+    if (patterns.palindrome) {
       tags.push("\u{1F504} Palindrome");
     }
-    if (isSpecial(ddmmyyyy) || isSpecial(yyyymmdd)) {
+    if (patterns.mirror) {
       tags.push("\u{1F451} Mirror Pattern");
     }
-    if (isSameFrequency(ddmmyyyy)) {
+    if (patterns.sameFrequency) {
       tags.push("\u{1F522} Same Frequency Digits");
     }
     if (tags.length === 0) {
@@ -2136,6 +2380,7 @@
     showColorGuideButton.setAttribute("aria-pressed", String(isActive));
   };
   var enterColorGuideMode = function() {
+    hideCalendarTooltip();
     hideNumerologyForm();
     result.innerHTML = "";
     setActiveModeUi("");
@@ -2145,15 +2390,22 @@
   var exitColorGuideMode = function() {
     hideColorGuide();
     setColorGuideButtonActive(false);
-    showNumerologyForm();
+    if (activeMode !== "calendar") showNumerologyForm();
   };
   var updateMode = function(mode) {
+    hideCalendarTooltip();
     activeMode = mode;
     activeLoShuMeaningContext = null;
     setActiveModeUi(mode);
     exitColorGuideMode();
     if (currentModeValue) {
       currentModeValue.textContent = mode.toUpperCase();
+    }
+    if (mode === "calendar") {
+      hideNumerologyForm();
+      result.innerHTML = renderYearCalendar(calendarYear);
+      updateCalendarYear(String(calendarYear));
+      return;
     }
     const config = MODE_CONFIG[mode];
     if (config) {
@@ -2185,7 +2437,8 @@
       if (isMobileViewport()) {
         setSidebarState(false);
       }
-      input.focus();
+      const focusTarget = btn.dataset.mode === "calendar" ? result.querySelector("#calendar-year") : input;
+      focusTarget.focus();
     });
   });
   if (sidebarToggle && workspace) {
@@ -2224,8 +2477,50 @@
     if (workspace.classList.contains("sidebar-open")) {
       setSidebarState(false);
     }
+    hideCalendarTooltip();
   });
   window.addEventListener("resize", syncSidebarForViewport);
+  window.addEventListener("resize", positionCalendarTooltip);
+  window.addEventListener("scroll", positionCalendarTooltip, true);
+  result.addEventListener("input", (event) => {
+    if (event.target.id === "calendar-year") updateCalendarYear(event.target.value);
+  });
+  result.addEventListener("click", (event) => {
+    const step = event.target.closest("[data-calendar-step]");
+    if (step) {
+      const nextYear = calendarYear + Number(step.dataset.calendarStep);
+      result.querySelector("#calendar-year").value = String(nextYear);
+      updateCalendarYear(String(nextYear));
+      return;
+    }
+    const button = event.target.closest("[data-calendar-info]");
+    if (!button) return;
+    if (pinnedTooltip && tooltipButton === button) {
+      hideCalendarTooltip();
+    } else {
+      pinnedTooltip = true;
+      showCalendarTooltip(button);
+    }
+  });
+  result.addEventListener("mouseover", (event) => {
+    const button = event.target.closest("[data-calendar-info]");
+    if (button && !pinnedTooltip) showCalendarTooltip(button);
+  });
+  result.addEventListener("mouseout", (event) => {
+    const button = event.target.closest("[data-calendar-info]");
+    if (button && !button.contains(event.relatedTarget) && !pinnedTooltip && document.activeElement !== button) hideCalendarTooltip();
+  });
+  result.addEventListener("focusin", (event) => {
+    const button = event.target.closest("[data-calendar-info]");
+    if (button && !pinnedTooltip) showCalendarTooltip(button);
+  });
+  result.addEventListener("focusout", (event) => {
+    const button = event.target.closest("[data-calendar-info]");
+    if (button && !pinnedTooltip && !button.matches(":hover")) hideCalendarTooltip();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (pinnedTooltip && !event.target.closest("[data-calendar-info]") && !calendarTooltip.contains(event.target)) hideCalendarTooltip();
+  });
   if (resetInputButton) {
     resetInputButton.addEventListener("click", () => {
       input.value = "";
