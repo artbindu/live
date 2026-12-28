@@ -43,6 +43,7 @@
         palindrome: "#22d3ee",
         mirror: "#fbbf24",
         frequency: "#34d399",
+        root: "#60a5fa",
         sum: "#fb7185"
       };
       var colorDisplayOrder = [
@@ -1632,6 +1633,23 @@
         }
         return [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
       };
+      var isSameReducedRoot = function(day, month, year) {
+        if (!Number.isInteger(day) || day < 1 || day > daysInMonth(year, month)) {
+          throw new RangeError("Invalid calendar date.");
+        }
+        const [dayRoot, monthRoot, yearRoot] = [day, month, year].map(reduceToSingleDigit);
+        return dayRoot === monthRoot && monthRoot === yearRoot;
+      };
+      var reductionSteps = function(component) {
+        const steps = [component];
+        let value = Number(component);
+        while (value > 9) {
+          value = String(value).split("").reduce((sum, digit) => sum + Number(digit), 0);
+          steps.push(String(value));
+        }
+        if (steps.length === 1 && component !== String(value)) steps.push(String(value));
+        return steps.join(" \u2192 ");
+      };
       var matchDatePatterns = function(day, month, year) {
         if (!Number.isInteger(day) || day < 1 || day > daysInMonth(year, month)) {
           throw new RangeError("Invalid calendar date.");
@@ -1645,14 +1663,25 @@
         const sorted = [...reduced].sort((a, b) => a - b).join(",");
         const patterns = [];
         for (let base = 2; base <= 9; base++) {
-          const square = reduceToSingleDigit(base * base);
-          if ([1, base, square].sort((a, b) => a - b).join(",") === sorted) {
-            patterns.push({
-              kind: "power",
-              label: `Cyclic Order: ${base}`,
-              detail: `${date} \u2192 ${reduced.join(", ")}; ${base}\u2070 = 1, ${base}\xB9 = ${base}, ${base}\xB2 = ${base * base} \u2192 ${square}`
-            });
+          for (let start = 0, first = 1; first * base * base <= 9; start++, first *= base) {
+            const powers = [first, first * base, first * base * base];
+            if (powers.join(",") === sorted) {
+              const superscripts = ["\u2070", "\xB9", "\xB2", "\xB3"];
+              patterns.push({
+                kind: "power",
+                label: `Cyclic Order: ${base}`,
+                detail: `${date} \u2192 ${reduced.join(", ")}; ${powers.map((value, i) => `${base}${superscripts[start + i]} = ${value}`).join(", ")}`
+              });
+            }
           }
+        }
+        if (isSameReducedRoot(day, month, year)) {
+          patterns.push({
+            kind: "root",
+            label: "Same Reduced Root",
+            root: reduced[0],
+            detail: `DD: ${reductionSteps(dd)}, MM: ${reductionSteps(mm)}, YYYY: ${reductionSteps(yyyy)} => ${reduced.join("-")}`
+          });
         }
         if (special.palindrome) {
           patterns.push({ kind: "palindrome", label: "Palindrome", detail: `${isPalindrome(special.digits) ? special.digits : special.reverseOrder} reads the same backwards` });
@@ -1663,7 +1692,41 @@
         if (special.sameFrequency) {
           patterns.push({ kind: "frequency", label: "Same-frequency digits", detail: `Each digit in ${special.digits} occurs at least twice` });
         }
-        return { date, patterns };
+        return { date, reduced, patterns };
+      };
+      var dateModularSequences = function(values) {
+        const pairs = [];
+        const included = /* @__PURE__ */ new Set();
+        for (let i = 0; i < values.length; i++) {
+          for (let j = 0; j < values.length; j++) {
+            if (i === j) continue;
+            const base = values[i];
+            const modulus = values[j];
+            const key = `${base},${modulus}`;
+            if (included.has(key)) continue;
+            included.add(key);
+            const seen = /* @__PURE__ */ new Map();
+            const sequence = [];
+            let value = 1 % modulus;
+            while (!seen.has(value)) {
+              seen.set(value, sequence.length);
+              sequence.push(value);
+              value = value * base % modulus;
+            }
+            const repeat = { value, exponent: sequence.length, firstExponent: seen.get(value) };
+            const order = modulus > 1 && repeat.firstExponent === 0 && value === 1 ? sequence.length : null;
+            pairs.push({
+              base,
+              modulus,
+              sequence,
+              repeat,
+              order,
+              group: order === null ? null : [...sequence],
+              reason: modulus === 1 ? "Modulus must be greater than 1." : order === null ? "Base and modulus are not coprime." : null
+            });
+          }
+        }
+        return pairs;
       };
       var matchSumPowers = function(sum) {
         if (!Number.isSafeInteger(sum) || sum < 0) throw new RangeError("Sum must be a non-negative integer.");
@@ -1676,13 +1739,13 @@
         }
         return matches;
       };
-      var analyzeCalendarDate = function(day, month, year) {
-        const { date, patterns } = matchDatePatterns(day, month, year);
+      var analyzeCalendarDate2 = function(day, month, year) {
+        const { date, reduced, patterns } = matchDatePatterns(day, month, year);
         const sum = day + month + year;
         const sumPowers = matchSumPowers(sum);
         const kinds = new Set(patterns.map((pattern) => pattern.kind === "power" ? "power" : "pattern"));
         const category = patterns.length && sumPowers.length ? "both" : kinds.size > 1 ? "multiple" : patterns.length ? [...kinds][0] : sumPowers.length ? "sum" : null;
-        return { date, day, month, year, patterns, sum, sumPowers, category };
+        return { date, day, month, year, reduced, modularSequences: dateModularSequences(reduced), patterns, sum, sumPowers, category };
       };
       function specialDate(startDate = new Date(1980, 0, 1), endDate = new Date(2030, 11, 31)) {
         const storeData = {
@@ -1725,9 +1788,10 @@
         getSpecialDatePatterns: getSpecialDatePatterns2,
         isLeapYear,
         daysInMonth,
+        isSameReducedRoot,
         matchDatePatterns,
         matchSumPowers,
-        analyzeCalendarDate,
+        analyzeCalendarDate: analyzeCalendarDate2,
         specialDate
       };
       if (__require.main === module) {
@@ -1764,7 +1828,7 @@
   // src/utils/calendar-render.js
   var require_calendar_render = __commonJS({
     "src/utils/calendar-render.js"(exports, module) {
-      var { analyzeCalendarDate, daysInMonth } = require_special_date();
+      var { analyzeCalendarDate: analyzeCalendarDate2, daysInMonth } = require_special_date();
       var { calendarColors } = require_colors();
       var { escapeHtml } = require_text();
       var MONTHS = [
@@ -1783,10 +1847,11 @@
       ];
       var WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       var LEGEND = [
-        ["power", "Date: 1, x, x\xB2 Cyclic Order"],
+        ["power", "Date: x^(n-1), x^n, x^(n+1) Cyclic Order"],
         ["palindrome", "Date: palindrome"],
         ["mirror", "Date: mirror blocks"],
         ["frequency", "Date: same-frequency digits"],
+        ["root", "Date: Same Reduced Root"],
         ["sum", "Sum: integer power x\u207F"]
       ];
       var calendarBackground = function(analysis) {
@@ -1807,6 +1872,33 @@
         }
         return lines.join("\n");
       };
+      var formatCalendarDateDetails2 = function(analysis) {
+        const lines = [
+          `Date: ${analysis.date}`,
+          `Reduced day, month, year: ${analysis.reduced.join(", ")}`
+        ];
+        const cyclic = analysis.patterns.filter((pattern) => pattern.kind === "power");
+        if (cyclic.length) {
+          for (const pattern of cyclic) lines.push(`${pattern.label}: ${pattern.detail}`);
+        } else {
+          lines.push("Cyclic Order date pattern: no match.");
+        }
+        lines.push("", "Modular power sequences:");
+        for (const pair of analysis.modularSequences) {
+          lines.push("", `Base ${pair.base}, modulus ${pair.modulus}:`);
+          if (pair.repeat) {
+            const powers = pair.sequence.map((value, exponent) => `${pair.base}^${exponent} mod ${pair.modulus} = ${value}`);
+            powers.push(`${pair.base}^${pair.repeat.exponent} mod ${pair.modulus} = ${pair.repeat.value} (repeats exponent ${pair.repeat.firstExponent})`);
+            lines.push(`Sequence: ${powers.join("; ")}`);
+          }
+          if (pair.order === null) {
+            lines.push(`Multiplicative order: undefined. ${pair.reason}`, "Cyclic group: not defined.");
+          } else {
+            lines.push(`Cyclic group elements: {${pair.group.join(", ")}}`, `Multiplicative order: ${pair.order}`);
+          }
+        }
+        return lines.join("\n");
+      };
       var renderCalendarMonths2 = function(year, today = /* @__PURE__ */ new Date()) {
         return MONTHS.map((name, index) => {
           const month = index + 1;
@@ -1816,7 +1908,7 @@
           const count = daysInMonth(year, month);
           const cells = Array(offset).fill("<td></td>");
           for (let day = 1; day <= count; day++) {
-            const analysis = analyzeCalendarDate(day, month, year);
+            const analysis = analyzeCalendarDate2(day, month, year);
             const isToday = year === today.getFullYear() && month === today.getMonth() + 1 && day === today.getDate();
             const todayClass = isToday ? " calendar-today" : "";
             const todayAttribute = isToday ? ' aria-current="date"' : "";
@@ -1848,12 +1940,21 @@
       </div>
     </header>
     <p id="calendar-error" class="calendar-error" role="alert"></p>
-    <ul class="calendar-legend" aria-label="Calendar legend">${legend}</ul>
-    <p class="calendar-hint">Date groups use digit-reduced day, month and year: 1, x and reduced x\xB2, for x = 2\u20139. Sum powers use integer bases and exponents \u2265 2. Multiple colors indicate multiple matches. A gold ring marks today. Select a highlighted date for details.</p>
+    <ul class="calendar-legend" aria-label="Calendar legend" style="margin-bottom: 16px;">${legend}</ul>
+    <p class="calendar-hint" hidden>Cyclic Order matches the digit-reduced day, month and year to three consecutive powers of one integer base \u2265 2, in any order. Powers are not digit-reduced. This date pattern is separate from multiplicative order. Sum powers use integer bases and exponents \u2265 2. Multiple colors indicate multiple matches. A gold ring marks today. Select a highlighted date for patterns.</p>
+    <div id="calendar-date-analyzer" hidden>
+      <form id="calendar-date-form" class="calendar-date-form">
+        <label for="calendar-date-input">Analyze date (DD-MM-YYYY)</label>
+        <input id="calendar-date-input" type="text" placeholder="04-01-2027" maxlength="10" required>
+        <button type="submit">Analyze</button>
+      </form>
+      <p id="calendar-date-error" class="calendar-error" role="alert"></p>
+      <pre id="calendar-date-output" class="calendar-date-output" aria-live="polite" hidden></pre>
+    </div>
     <div id="calendar-months" class="calendar-months">${renderCalendarMonths2(year, today)}</div>
   </section>`;
       };
-      module.exports = { renderYearCalendar: renderYearCalendar2, renderCalendarMonths: renderCalendarMonths2 };
+      module.exports = { renderYearCalendar: renderYearCalendar2, renderCalendarMonths: renderCalendarMonths2, formatCalendarDateDetails: formatCalendarDateDetails2 };
     }
   });
 
@@ -2052,7 +2153,7 @@
     "package.json"(exports, module) {
       module.exports = {
         name: "numerology",
-        version: "4.1.2",
+        version: "4.1.3",
         author: "Biswasindhu Mandal",
         description: "Numerology web app for DOB, Mulank, and Bhagyank insights",
         scripts: {
@@ -2088,8 +2189,8 @@
   var { getLoShuAnalysis } = require_loshu();
   var { renderLoShuGrid } = require_loshu_render();
   var { renderNumberMeaningDetails } = require_loshu_meaning_render();
-  var { renderYearCalendar, renderCalendarMonths } = require_calendar_render();
-  var { getSpecialDatePatterns } = require_special_date();
+  var { renderYearCalendar, renderCalendarMonths, formatCalendarDateDetails } = require_calendar_render();
+  var { analyzeCalendarDate, getSpecialDatePatterns } = require_special_date();
   var { card, renderNumberDetails } = require_render();
   var { getElement, getAllElements } = require_dom();
   var {
@@ -2488,6 +2589,26 @@
   window.addEventListener("scroll", positionCalendarTooltip, true);
   result.addEventListener("input", (event) => {
     if (event.target.id === "calendar-year") updateCalendarYear(event.target.value);
+  });
+  result.addEventListener("submit", (event) => {
+    if (event.target.id !== "calendar-date-form") return;
+    event.preventDefault();
+    const message = result.querySelector("#calendar-date-error");
+    const output = result.querySelector("#calendar-date-output");
+    message.textContent = "";
+    output.textContent = "";
+    output.hidden = true;
+    try {
+      const value = result.querySelector("#calendar-date-input").value.trim();
+      const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(value);
+      if (!match) throw new RangeError("Enter a date in DD-MM-YYYY format.");
+      const analysis = analyzeCalendarDate(Number(match[1]), Number(match[2]), Number(match[3]));
+      output.textContent = formatCalendarDateDetails(analysis);
+      output.hidden = false;
+    } catch (error2) {
+      if (!(error2 instanceof RangeError)) throw error2;
+      message.textContent = error2.message;
+    }
   });
   result.addEventListener("click", (event) => {
     const step = event.target.closest("[data-calendar-step]");
